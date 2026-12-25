@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Watt Tolerans, Akım ve EGT Test Hesaplayıcı</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            padding: 30px 15px;
+            box-sizing: border-box;
+        }
+        .container {
+            width: 100%;
+            max-width: 680px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .card {
+            background-color: #ffffff;
+            padding: 25px 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            box-sizing: border-box;
+        }
+        h2 {
+            margin-top: 0;
+            color: #333;
+            font-size: 20px;
+            text-align: center;
+        }
+        .info-note {
+            background-color: #e8f4fd;
+            color: #0c5460;
+            padding: 10px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            margin-bottom: 18px;
+            border-left: 4px solid #17a2b8;
+        }
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: bold;
+            color: #555;
+        }
+        input[type="number"], select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 16px;
+            box-sizing: border-box;
+            margin-bottom: 15px;
+            background-color: #fff;
+        }
+        button {
+            width: 100%;
+            padding: 11px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .results {
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+            display: none;
+        }
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #333;
+        }
+        .highlight {
+            font-weight: bold;
+            color: #007bff;
+        }
+        .min { color: #d9534f; font-weight: bold; }
+        .max { color: #28a745; font-weight: bold; }
+
+        /* EGT Bölümü */
+        .egt-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .badge {
+            background-color: #eef2ff;
+            color: #1e40af;
+            padding: 5px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .order-box {
+            background-color: #f8f9fa;
+            border: 1px solid #e2e6ea;
+            border-radius: 6px;
+            padding: 10px 12px;
+            font-size: 13px;
+            margin-bottom: 16px;
+            color: #333;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13.5px;
+        }
+        th, td {
+            border: 1px solid #dee2e6;
+            padding: 10px;
+            text-align: left;
+            vertical-align: top;
+        }
+        th {
+            background-color: #f1f5f9;
+            color: #1e293b;
+        }
+        .skip-row {
+            background-color: #f8f9fa;
+            color: #6c757d;
+        }
+        .pass-text {
+            color: #155724;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- 1. Kart: Watt Sınır Hesaplayıcı -->
+    <div class="card">
+        <h2>Watt Sınır Hesaplayıcı</h2>
+        
+        <div class="info-note">
+            <strong>Bilgi:</strong> Tüm hesaplamalar <strong>230 Volt</strong> şebeke gerilimi üzerinden yapılmaktadır. Tolerans aralığı <strong>-%10 ile +%5</strong> arasındadır.
+        </div>
+
+        <label for="wattInput">Güç Değeri (Watt):</label>
+        <input type="number" id="wattInput" placeholder="Örn: 1000" min="0" step="any">
+
+        <button onclick="hesapla()">Hesapla</button>
+
+        <div class="results" id="resultsBox">
+            <div class="result-item">
+                <span>Girilen Güç (Nominal):</span>
+                <span class="highlight" id="nominalVal"></span>
+            </div>
+            <div class="result-item">
+                <span>Alt Sınır (-%10):</span>
+                <span class="min" id="minVal"></span>
+            </div>
+            <div class="result-item">
+                <span>Üst Sınır (+%5):</span>
+                <span class="max" id="maxVal"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Kart: EGT Test Prosedürü -->
+    <div class="card">
+        <h2>EGT Test Değerleri ve Beklenen Sonuçlar</h2>
+
+        <label for="deviceClass">Cihaz Tipini Seçin:</label>
+        <select id="deviceClass" onchange="renderEgt()">
+            <option value="">-- Cihaz tipi seçiniz --</option>
+            <option value="class1">Class 1 Ürün</option>
+            <option value="class2">Class 2 Ürün</option>
+        </select>
+
+        <div id="egtContent" style="display: none;">
+            <div class="egt-header">
+                <span class="badge" id="selectedClassBadge"></span>
+            </div>
+
+            <div class="order-box">
+                <strong>Test Sırası:</strong> 1. GB &rarr; 2. IR &rarr; 3. ACW &rarr; 4. LC
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 11%;">Sıra</th>
+                        <th style="width: 25%;">Test</th>
+                        <th style="width: 29%;">Ayarlanması Gereken Değer</th>
+                        <th style="width: 35%;">Olması Gereken Sonuç</th>
+                    </tr>
+                </thead>
+                <tbody id="egtTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    function hesapla() {
+        const volt = 230;
+        const input = document.getElementById('wattInput').value;
+        const watt = parseFloat(input);
+
+        if (isNaN(watt) || watt <= 0) {
+            alert("Lütfen geçerli bir pozitif Watt değeri girin.");
+            return;
+        }
+
+        const minWatt = watt * 0.90;
+        const maxWatt = watt * 1.05;
+
+        const nominalAmper = watt / volt;
+        const minAmper = minWatt / volt;
+        const maxAmper = maxWatt / volt;
+
+        document.getElementById('nominalVal').innerText = `${watt.toFixed(2)} W (${nominalAmper.toFixed(2)} A)`;
+        document.getElementById('minVal').innerText = `${minWatt.toFixed(2)} W (${minAmper.toFixed(2)} A)`;
+        document.getElementById('maxVal').innerText = `${maxWatt.toFixed(2)} W (${maxAmper.toFixed(2)} A)`;
+
+        document.getElementById('resultsBox').style.display = 'block';
+    }
+
+    document.getElementById('wattInput').addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') {
+            hesapla();
+        }
+    });
+
+    function renderEgt() {
+        const deviceClass = document.getElementById('deviceClass').value;
+        const egtContent = document.getElementById('egtContent');
+        const tbody = document.getElementById('egtTableBody');
+        const badge = document.getElementById('selectedClassBadge');
+
+        if (!deviceClass) {
+            egtContent.style.display = 'none';
+            tbody.innerHTML = '';
+            return;
+        }
+
+        let rows = [];
+
+        if (deviceClass === 'class1') {
+            badge.innerText = 'Seçili Tip: Class 1 Ürün';
+            rows = [
+                {
+                    order: '1a',
+                    test: 'GB (Topraklama - 25A)',
+                    setting: '25A',
+                    expected: '< 0,2 Ω (200 mΩ) altında olmalı',
+                    skip: false
+                },
+                {
+                    order: '1b',
+                    test: 'GB (Topraklama - 10A)',
+                    setting: '10A',
+                    expected: '< 0,2 Ω (200 mΩ) altında olmalı',
+                    skip: false
+                },
+                {
+                    order: '2',
+                    test: 'IR (İzolasyon Direnci)',
+                    setting: '500V',
+                    expected: '> 2 MΩ (2.000.000 Ω) üzerinde olmalı',
+                    skip: false
+                },
+                {
+                    order: '3',
+                    test: 'ACW (Yüksek Voltaj)',
+                    setting: '1500V',
+                    expected: 'Kaçak akım < 5 mA altında olmalı',
+                    skip: false
+                },
+                {
+                    order: '4',
+                    test: 'LC (Kaçak Akım)',
+                    setting: '230V',
+                    expected: '< 0,75 mA altında olmalı',
+                    skip: false
+                }
+            ];
+        } else {
+            badge.innerText = 'Seçili Tip: Class 2 Ürün';
+            rows = [
+                {
+                    order: '1',
+                    test: 'GB (Topraklama)',
+                    setting: 'Uygulanmaz (Sadece Class 1)',
+                    expected: 'Bu sınıfta test edilmez',
+                    skip: true
+                },
+                {
+                    order: '2',
+                    test: 'IR (İzolasyon Direnci)',
+                    setting: '500V',
+                    expected: '> 7 MΩ (7.000.000 Ω) üzerinde olmalı',
+                    skip: false
+                },
+                {
+                    order: '3',
+                    test: 'ACW (Yüksek Voltaj)',
+                    setting: '3000V',
+                    expected: 'Kaçak akım < 5 mA altında olmalı',
+                    skip: false
+                },
+                {
+                    order: '4',
+                    test: 'LC (Kaçak Akım)',
+                    setting: '230V (Sadece Class 1)',
+                    expected: 'Bu sınıfta test edilmez',
+                    skip: true
+                }
+            ];
+        }
+
+        tbody.innerHTML = rows.map(r => `
+            <tr class="${r.skip ? 'skip-row' : ''}">
+                <td><strong>${r.order}</strong></td>
+                <td><strong>${r.test}</strong></td>
+                <td>${r.setting}</td>
+                <td class="${r.skip ? '' : 'pass-text'}">${r.expected}</td>
+            </tr>
+        `).join('');
+
+        egtContent.style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
